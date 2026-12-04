@@ -1,8 +1,14 @@
 # Marketplace waitlist
 
-The form lives on `/marketplace`; private management is at `/admin/marketplace-waitlist`. All writes and admin reads run in Next.js Node route handlers deployed as Vercel Functions. No Supabase services or app accounts are used. No emails are sent.
+The form lives on `/marketplace`; private management is at `/admin/marketplace-waitlist`. All writes and admin reads run in Next.js Node route handlers deployed as Vercel Functions. Production now uses the separate marketplace Supabase project, with the existing private admin login. No emails are sent.
 
-## Connect before launch
+See `blob-to-supabase-migration.md` for the completed cutover and
+`security-rotation-and-rollback.md` for current rotation and rollback procedures.
+The remaining Blob instructions below are historical rollback reference, not the
+current production storage configuration. Do not rerun initial admin setup on the
+live system: it generates a new data secret as well as a password.
+
+## Historical Blob setup
 
 1. In the **melonwebsite** Vercel project, connect a **private** Blob store. It supplies `BLOB_READ_WRITE_TOKEN`. Never use a public store or a `NEXT_PUBLIC_` variable. Prefer a separate store and credentials for Preview to isolate tests from real registrations.
 2. Run `node scripts/setup-waitlist-admin.mjs` in this website repository. Enter the admin email. The script creates ignored local files, refuses to overwrite existing files, and generates a strong random password plus its scrypt hash.

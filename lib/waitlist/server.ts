@@ -2,6 +2,8 @@ import "server-only";
 import { get, put, list, del, BlobPreconditionFailedError } from "@vercel/blob";
 import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
+import { createMarketplaceAdminClient } from "../marketplace/supabase/admin";
+import { supabaseStore } from "./storage/supabase";
 import {
   Conflict,
   Waitlist,
@@ -20,7 +22,9 @@ const cookieName =
     : "melon-waitlist-admin";
 export function configured() {
   return (
-    !!process.env.BLOB_READ_WRITE_TOKEN &&
+    (process.env.WAITLIST_STORAGE === "supabase"
+      ? !!process.env.MARKETPLACE_SUPABASE_SECRET_KEY && !!process.env.NEXT_PUBLIC_MARKETPLACE_SUPABASE_URL
+      : (!process.env.WAITLIST_STORAGE || process.env.WAITLIST_STORAGE === "blob") && !!process.env.BLOB_READ_WRITE_TOKEN) &&
     (process.env.WAITLIST_DATA_SECRET?.length ?? 0) >= 32
   );
 }
@@ -34,6 +38,8 @@ export function adminConfigured() {
   );
 }
 function token() {
+  if (process.env.WAITLIST_MAINTENANCE === "true")
+    throw new WaitlistError(503, "The waitlist is undergoing maintenance. Please try again shortly.");
   if (!configured())
     throw new WaitlistError(
       503,
@@ -95,7 +101,13 @@ export const blobStore: PrivateStore = {
 };
 export function service() {
   token();
-  return new Waitlist(blobStore, process.env.WAITLIST_DATA_SECRET!);
+  return new Waitlist(activeStore(), process.env.WAITLIST_DATA_SECRET!);
+}
+function activeStore(): PrivateStore {
+  token();
+  return process.env.WAITLIST_STORAGE === "supabase"
+    ? supabaseStore(createMarketplaceAdminClient())
+    : blobStore;
 }
 export function clientIp(request: Request) {
   return process.env.VERCEL
@@ -162,7 +174,7 @@ export async function isAdmin() {
   if (!adminConfigured()) return false;
   const value = (await cookies()).get(cookieName)?.value;
   if (!value || !/^[a-f0-9]{64}$/.test(value)) return false;
-  const row = await blobStore.read<Session>(
+  const row = await activeStore().read<Session>(
     `${prefix}sessions/${hash(value)}.json`,
   );
   return (
@@ -177,7 +189,7 @@ export async function requireAdmin() {
 }
 export async function startSession() {
   const value = randomBytes(32).toString("hex");
-  await blobStore.write(
+  await activeStore().write(
     `${prefix}sessions/${hash(value)}.json`,
     { expires: Date.now() + 3600000, credentialVersion: credentialVersion() },
     { ttlDays: 1 },
@@ -194,6 +206,6 @@ export async function endSession() {
   const jar = await cookies();
   const value = jar.get(cookieName)?.value;
   if (value && /^[a-f0-9]{64}$/.test(value))
-    await blobStore.remove(`${prefix}sessions/${hash(value)}.json`);
+    await activeStore().remove(`${prefix}sessions/${hash(value)}.json`);
   jar.delete(cookieName);
 }
