@@ -11,18 +11,27 @@ for (const name of readdirSync(".")) {
     continue;
   }
   for (const [key, value] of Object.entries(parseEnv(readFileSync(name, "utf8")))) {
-    if (/^(BLOB_READ_WRITE_TOKEN|WAITLIST_DATA_SECRET|WAITLIST_ADMIN_PASSWORD_HASH|MARKETPLACE_SUPABASE_SECRET_KEY|MARKETPLACE_DATABASE_URL)$/.test(key) && value.length > 20 && !value.includes("[SENSITIVE]")) needles.add(value);
+    if (/^(BLOB_READ_WRITE_TOKEN|WAITLIST_(?:DATA|CHALLENGE|UNSUBSCRIBE|RATE)_SECRET|WAITLIST_ADMIN_PASSWORD_HASH|MARKETPLACE_SUPABASE_SECRET_KEY|MARKETPLACE_DATABASE_URL)$/.test(key) && value.length > 20 && !value.includes("[SENSITIVE]")) needles.add(value);
     if (key === "MARKETPLACE_DATABASE_URL") {
       try { const password = decodeURIComponent(new URL(value).password); if (password.length >= 12) needles.add(password); } catch {}
     }
   }
 }
 const privateRoot = ".migration-private";
+// Include retired credentials so revocation does not hide an accidental Git leak.
+for (const name of ["candidate.env", "retired-migration.env", "retired-admin-password.txt", "admin-password.txt"]) {
+  const path = `${privateRoot}/security-rotation/${name}`;
+  if (!existsSync(path)) continue;
+  const contents = readFileSync(path, "utf8");
+  const values = name.endsWith(".txt") ? [contents.trim()] : Object.entries(parseEnv(contents)).filter(([key]) => /SECRET|TOKEN|PASSWORD|DATABASE_URL/.test(key)).map(([, value]) => value);
+  for (const value of values) if (value.length > 20 && !value.includes("[SENSITIVE]")) needles.add(value);
+}
 if (existsSync(privateRoot)) {
   for (const dir of readdirSync(privateRoot)) {
     const folder = `${privateRoot}/${dir}`;
     if (!statSync(folder).isDirectory() || !existsSync(`${folder}/manifest.json`)) continue;
     const manifest = JSON.parse(readFileSync(`${folder}/manifest.json`, "utf8"));
+    if (!Array.isArray(manifest.entries)) continue;
     manifest.entries.forEach((entry, index) => {
       if (!entry.path.includes("/registrations/")) return;
       const record = JSON.parse(readFileSync(`${folder}/${index}.json`, "utf8"));

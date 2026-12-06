@@ -12,6 +12,9 @@ export function supabaseStore(client: SupabaseClient): PrivateStore {
     return data;
   }
   return {
+    async findRegistration(role, email) {
+      return rpc("waitlist_find_registration", { p_role: role, p_email: email });
+    },
     async read<T>(path: string) {
       const row = await rpc("waitlist_read", { p_path: path });
       return row ? { value: row.value as T, etag: row.etag as string } : null;

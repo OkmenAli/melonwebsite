@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { categories, consentText } from "../../lib/waitlist/model";
+import {selectCountry,useCountry} from "../marketplace/useCountry";
 const inputClass =
   "mt-2 block w-full rounded-lg border border-zinc-300 bg-white px-4 py-3 text-base text-ink focus:border-melon-700 focus:outline-none focus:ring-2 focus:ring-melon-700/20";
 export const buttonClass =
   "rounded-full bg-melon-700 px-7 py-3 font-semibold text-white transition-colors hover:bg-melon-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-melon-700 disabled:cursor-not-allowed disabled:opacity-50";
-export default function MarketplaceWaitlist() {
+export default function MarketplaceWaitlist({sellerRegistration=false}:{sellerRegistration?:boolean}) {
+  const selectedCountry=useCountry();
+  const country=selectedCountry==='CA'?'Canada':selectedCountry;
   const [role, setRole] = useState<"buyer" | "seller">("buyer");
   const [challenge, setChallenge] = useState("");
   const [available, setAvailable] = useState(false);
@@ -158,7 +161,7 @@ export default function MarketplaceWaitlist() {
                 I&apos;m joining as a
               </legend>
               <div className="inline-flex rounded-lg border border-zinc-300 bg-white p-1">
-                {(["buyer", "seller"] as const).map((value) => (
+                {(sellerRegistration ? ["buyer"] as const : ["buyer", "seller"] as const).map((value) => (
                   <label
                     key={value}
                     className={`cursor-pointer rounded-md px-7 py-2.5 font-semibold focus-within:outline focus-within:outline-2 focus-within:outline-melon-700 ${role === value ? "bg-melon-700 text-white" : "text-zinc-600"}`}
@@ -178,6 +181,7 @@ export default function MarketplaceWaitlist() {
                   </label>
                 ))}
               </div>
+              {sellerRegistration&&<a href="/sell" className="ml-5 inline-block text-melon-700 underline">Become a Seller</a>}
             </fieldset>
             {role === "seller" && (
               <label className="block font-medium">
@@ -216,7 +220,8 @@ export default function MarketplaceWaitlist() {
                 <select
                   name="country"
                   required
-                  defaultValue=""
+                  value={country}
+                  onChange={e=>selectCountry(e.target.value==='Canada'?'CA':e.target.value)}
                   className={inputClass}
                 >
                   <option value="" disabled>

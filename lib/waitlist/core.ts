@@ -20,6 +20,7 @@ export class WaitlistError extends Error {
   }
 }
 export interface PrivateStore {
+  findRegistration?(role: string, email: string): Promise<Registration | null>;
   read<T>(path: string): Promise<{ value: T; etag: string } | null>;
   write(
     path: string,
@@ -61,9 +62,10 @@ export class Waitlist {
     private store: PrivateStore,
     private secret: string,
     private now = Date.now,
+    private keys?: { version: "v2"; challenge: string; unsubscribe: string; rate: string },
   ) {}
   async limit(subject: string, max: number, windowMs = 900000) {
-    const key = `${prefix}rate/${Math.floor(this.now() / windowMs)}/${digest(this.secret, subject)}.json`;
+    const key = `${prefix}rate/${Math.floor(this.now() / windowMs)}/${digest(this.keys?.rate ?? this.secret, subject)}.json`;
     for (let i = 0; i < 8; i++) {
       const old = await this.store.read<{ count: number }>(key);
       if ((old?.value.count ?? 0) >= max)
@@ -86,18 +88,19 @@ export class Waitlist {
   }
   challenge(ip: string) {
     return sign(
-      this.secret,
-      `${this.now()}:${randomBytes(16).toString("hex")}:${digest(this.secret, ip)}`,
+      this.keys?.challenge ?? this.secret,
+      `${this.keys ? "v2:" : ""}${this.now()}:${randomBytes(16).toString("hex")}:${digest(this.keys?.challenge ?? this.secret, ip)}`,
     );
   }
   async register(input: Signup, ip: string) {
-    const payload = verify(this.secret, input.challenge);
+    const signed = verify(this.keys?.challenge ?? this.secret, input.challenge);
+    const payload = this.keys ? (signed?.startsWith("v2:") ? signed.slice(3) : null) : signed;
     const [time, nonce, owner] = payload?.split(":") ?? [];
     const age = this.now() - Number(time);
     if (
       !payload ||
       !/^[a-f0-9]{32}$/.test(nonce ?? "") ||
-      owner !== digest(this.secret, ip) ||
+      owner !== digest(this.keys?.challenge ?? this.secret, ip) ||
       age < 2000 ||
       age > 3600000
     )
@@ -117,7 +120,13 @@ export class Waitlist {
         );
       throw error;
     }
-    const id = digest(this.secret, `${input.role}:${input.email}`);
+    if (this.keys) {
+      if (!this.store.findRegistration) throw new WaitlistError(503, "Secure waitlist storage is not configured.");
+      if (await this.store.findRegistration(input.role, input.email))
+        throw new WaitlistError(409, "This email is already on this waitlist. Your existing contact preferences have not been changed.");
+    }
+    // Existing IDs never change. Database uniqueness also protects concurrent v2 signups.
+    const id = this.keys ? randomBytes(32).toString("hex") : digest(this.secret, `${input.role}:${input.email}`);
     const timestamp = new Date(this.now()).toISOString();
     const record: Registration = {
       id,
@@ -143,12 +152,13 @@ export class Waitlist {
         );
       throw error;
     }
-    return { unsubscribeToken: sign(this.secret, `unsubscribe:${id}`) };
+    return { unsubscribeToken: sign(this.keys?.unsubscribe ?? this.secret, `${this.keys ? "v2:" : ""}unsubscribe:${id}`) };
   }
   async unsubscribe(token: string) {
-    const payload = verify(this.secret, token);
+    const signed = verify(this.keys?.unsubscribe ?? this.secret, token);
+    const payload = this.keys ? (signed?.startsWith("v2:") ? signed.slice(3) : null) : signed;
     if (!payload || !/^unsubscribe:[a-f0-9]{64}$/.test(payload))
-      throw new WaitlistError(400, "This unsubscribe link is invalid.");
+      throw new WaitlistError(400, "This unsubscribe link is invalid or has been retired for security. Contact support@melon.app from the registered email address to update your preferences.");
     const path = `${prefix}registrations/${payload.slice(12)}.json`;
     for (let i = 0; i < 8; i++) {
       const row = await this.store.read<Registration>(path);

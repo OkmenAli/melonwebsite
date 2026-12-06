@@ -3,9 +3,11 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getMarketplaceSupabaseConfig, marketplaceCookieOptions } from "./config";
+import { previewEnvironmentAllowed } from "../environment";
 
 // Enable cookie writes only in a Server Action or Route Handler, never a Server Component.
 export async function createMarketplaceServerClient({ writableCookies = false } = {}) {
+  if (!previewEnvironmentAllowed(process.env)) throw new Error("Marketplace preview isolation is required.");
   const { url, publishableKey } = getMarketplaceSupabaseConfig();
   const cookieStore = await cookies();
 

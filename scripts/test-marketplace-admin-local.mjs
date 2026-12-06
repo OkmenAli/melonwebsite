@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { passwordMatches } from "../lib/waitlist/core.ts";
 
 loadEnvFile(process.argv[2]);
-const password = (await readFile(".env.waitlist-admin-password.local", "utf8")).trim();
+const password = (await readFile(process.argv[3] || ".env.waitlist-admin-password.local", "utf8")).trim();
 assert.ok(passwordMatches(password, process.env.WAITLIST_ADMIN_PASSWORD_HASH), "Existing admin password must match before requests");
 const socket = createServer();
 await new Promise((resolve) => socket.listen(0, "127.0.0.1", resolve));

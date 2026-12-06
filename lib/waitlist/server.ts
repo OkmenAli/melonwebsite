@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
 import { createMarketplaceAdminClient } from "../marketplace/supabase/admin";
 import { supabaseStore } from "./storage/supabase";
+import { previewEnvironmentAllowed } from "../marketplace/environment";
+import { waitlistKeys } from "./keys";
 import {
   Conflict,
   Waitlist,
@@ -21,11 +23,14 @@ const cookieName =
     ? "__Host-melon-waitlist-admin"
     : "melon-waitlist-admin";
 export function configured() {
+  if (!previewEnvironmentAllowed(process.env)) return false;
+  let keys;
+  try { keys = waitlistKeys(process.env); } catch { return false; }
   return (
     (process.env.WAITLIST_STORAGE === "supabase"
       ? !!process.env.MARKETPLACE_SUPABASE_SECRET_KEY && !!process.env.NEXT_PUBLIC_MARKETPLACE_SUPABASE_URL
       : (!process.env.WAITLIST_STORAGE || process.env.WAITLIST_STORAGE === "blob") && !!process.env.BLOB_READ_WRITE_TOKEN) &&
-    (process.env.WAITLIST_DATA_SECRET?.length ?? 0) >= 32
+    (!!keys || (process.env.WAITLIST_DATA_SECRET?.length ?? 0) >= 32)
   );
 }
 export function adminConfigured() {
@@ -38,6 +43,8 @@ export function adminConfigured() {
   );
 }
 function token() {
+  if (!previewEnvironmentAllowed(process.env))
+    throw new WaitlistError(503, "This preview is not connected to an isolated marketplace environment.");
   if (process.env.WAITLIST_MAINTENANCE === "true")
     throw new WaitlistError(503, "The waitlist is undergoing maintenance. Please try again shortly.");
   if (!configured())
@@ -101,7 +108,8 @@ export const blobStore: PrivateStore = {
 };
 export function service() {
   token();
-  return new Waitlist(activeStore(), process.env.WAITLIST_DATA_SECRET!);
+  const keys = waitlistKeys(process.env);
+  return new Waitlist(activeStore(), keys ? keys.rate : process.env.WAITLIST_DATA_SECRET!, Date.now, keys);
 }
 function activeStore(): PrivateStore {
   token();

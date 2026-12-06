@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { passwordMatches } from "../lib/waitlist/core.ts";
 const base = "https://www.themelon.app";
 loadEnvFile(process.argv[2]);
-const password = (await readFile(".env.waitlist-admin-password.local", "utf8")).trim();
+const password = (await readFile(process.argv[3] || ".env.waitlist-admin-password.local", "utf8")).trim();
 assert.ok(passwordMatches(password, process.env.WAITLIST_ADMIN_PASSWORD_HASH));
 const stamp = Date.now();
 const email = `melon-cutover-test-${stamp}@example.com`;

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Footer } from "../components/Footer";
 import { Header } from "../components/Header";
 import "./globals.css";
+import "../components/marketplace/seller-onboarding.css";
+import PublicChrome from "../components/PublicChrome";
 
 const siteUrl = "https://themelon.app";
 const siteDescription =
@@ -91,13 +93,19 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
       <body>
-        <Header />
+        <PublicChrome>
+          <Header />
+        </PublicChrome>
         {children}
-        <Footer />
+        <PublicChrome>
+          <Footer />
+        </PublicChrome>
       </body>
     </html>
   );

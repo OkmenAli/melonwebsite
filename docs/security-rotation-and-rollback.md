@@ -1,5 +1,34 @@
 # Post-cutover security, rotation and rollback
 
+## December 5 execution status (supersedes the historical plan below)
+
+Security-only production deployment `dpl_BTUmrZbY5om6RAh4gKrHcR7BCwPq` is live.
+Blob, administrator password and waitlist key rotations are complete and verified.
+The retired Blob token, administrator password/session and waitlist signatures are
+rejected. Existing registration IDs, data and consent preferences are unchanged.
+See `security-audit-2026-12-05.md` for evidence, scope and outstanding launch gates.
+
+Production uses Supabase and v2 purpose-separated keys. Migration
+`202612050006_waitlist_rotation.sql` is applied; marketplace migrations 003-005 are
+NOT applied. Legacy unsubscribe links now require the displayed support recovery
+path; never re-enable their compromised signing key. No marketing emails were sent.
+
+IMPORTANT: the historical Blob rollback steps below are NOT executable with v2.
+The current v2 implementation deliberately requires Supabase and fails closed for
+Blob. Keep Blob as a read-only recovery source. Recover by deploying the verified
+security-only source with current credentials and Supabase, or forward-fixing it.
+Never promote a historical build containing the retired keys. A future Blob runtime
+rollback requires separately reviewed compatibility work, data reconciliation,
+backup and tests before changing the storage selection. Keep all stores intact.
+
+Temporary test-created deployment bypass access was revoked. Old deployment URLs
+remain protected. Local current operator credentials have been synchronized;
+retired credentials are restricted archival evidence only, not recovery settings.
+The new password is in the private `security-rotation/admin-password.txt` file.
+Move it to the owner's password manager without copying it into Git or chat.
+
+The rest of this document is the December 4 historical plan, not current status.
+
 Prepared December 4, 2026. This is an execution plan, NOT a record that credentials
 have been rotated. Treat the previously exposed credentials as compromised even
 if Git scans are clean. Do not print credentials, attach environment files to tickets,

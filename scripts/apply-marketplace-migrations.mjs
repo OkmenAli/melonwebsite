@@ -4,10 +4,12 @@ import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
 // The PostgreSQL driver is installed in an operator-only temporary directory.
-const [envFile, driverPath, mode, approvedRef] = process.argv.slice(2);
+const [envFile, driverPath, mode, approvedRef, requestedScope] = process.argv.slice(2);
+const scope = requestedScope === "phase4-approved" ? "phase3-approved" : requestedScope;
 let client;
 try {
   if (!envFile || !driverPath || !["check", "apply"].includes(mode)) throw new Error("Invalid arguments");
+  if (scope && !["phase1-approved", "phase2-approved", "phase3-approved", "waitlist-security-approved"].includes(scope)) throw new Error("Invalid migration scope");
   loadEnvFile(envFile);
   const api = new URL(process.env.NEXT_PUBLIC_MARKETPLACE_SUPABASE_URL);
   const db = new URL(process.env.MARKETPLACE_DATABASE_URL);
@@ -27,7 +29,14 @@ try {
   if (mode === "apply") {
     await client.query("select pg_advisory_lock(612040001)");
     await client.query("create schema if not exists marketplace_migration_audit; revoke all on schema marketplace_migration_audit from public,anon,authenticated; create table if not exists marketplace_migration_audit.applied(version text primary key, sha256 text not null, applied_at timestamptz not null default now()); revoke all on marketplace_migration_audit.applied from public,anon,authenticated");
-    for (const version of ["202612040001_waitlist", "202612040002_storage_guard"]) {
+    const versions = ["202612040001_waitlist", "202612040002_storage_guard"];
+    if (["phase1-approved", "phase2-approved", "phase3-approved"].includes(scope)) versions.push("202612040003_marketplace_phase1");
+    if (["phase2-approved", "phase3-approved"].includes(scope)) versions.push("202612040004_marketplace_catalog");
+    if (scope === "phase3-approved") versions.push("202612040005_marketplace_browsing");
+    if (["phase3-approved", "waitlist-security-approved"].includes(scope)) versions.push("202612050006_waitlist_rotation");
+    if (scope === "phase3-approved") versions.push("202612050007_marketplace_verified_application");
+    if (requestedScope === "phase4-approved") versions.push("202612060008_marketplace_coming_soon");
+    for (const version of versions) {
       const sql = await readFile(new URL(`../supabase/migrations/${version}.sql`, import.meta.url), "utf8");
       const checksum = createHash("sha256").update(sql).digest("hex");
       const previous = await client.query("select sha256 from marketplace_migration_audit.applied where version=$1", [version]);

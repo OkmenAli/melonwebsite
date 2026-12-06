@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { AdminDashboard, AdminLogin } from "../../../components/waitlist/Admin";
+import { AdminLogin } from "../../../components/waitlist/Admin";
+import AdminMarketplace from "../../../components/marketplace/AdminMarketplace";
+import { sellerEnabled } from "../../../lib/marketplace/seller-server";
 import { adminConfigured, isAdmin } from "../../../lib/waitlist/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +27,7 @@ export default async function AdminPage() {
   return (
     <main className="container-page min-h-[60vh] py-16">
       {authenticated ? (
-        <AdminDashboard />
+        <AdminMarketplace enabled={sellerEnabled()} />
       ) : (
         <AdminLogin configured={adminConfigured()} />
       )}

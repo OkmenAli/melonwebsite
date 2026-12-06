@@ -2,6 +2,7 @@ import { loadEnvFile } from "node:process";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
+import { readFile } from "node:fs/promises";
 import { Waitlist, WaitlistError } from "../lib/waitlist/core.ts";
 import { supabaseStore } from "../lib/waitlist/storage/supabase.ts";
 import { csv } from "../lib/waitlist/model.ts";
@@ -22,6 +23,17 @@ try {
   db = new pg.Client({ connectionString: url.toString(), ssl: { ca: await caResponse.text(), rejectUnauthorized: true }, connectionTimeoutMillis: 15000 });
   await db.connect();
   await db.query("begin");
+  if (process.argv.includes("--rotation")) {
+    const exists = await db.query("select to_regprocedure('public.waitlist_find_registration(text,text)') is not null as present");
+    if (!exists.rows[0].present) {
+      const sql = await readFile("supabase/migrations/202612050006_waitlist_rotation.sql", "utf8");
+      await db.query(sql.replace(/^begin;\s*$/m, "").replace(/^commit;\s*$/m, ""));
+    }
+    for (const role of ["anon", "authenticated"]) {
+      const grant = await db.query("select has_function_privilege($1,'public.waitlist_find_registration(text,text)','EXECUTE') as allowed", [role]);
+      assert.equal(grant.rows[0].allowed, false);
+    }
+  }
   const before = await db.query("select count(*)::int as count from public.marketplace_waitlist_registrations");
   const policies = await db.query("select permissive,roles from pg_policies where schemaname='storage' and policyname='marketplace_reserved_buckets_guard'");
   assert.equal(policies.rows[0]?.permissive, "RESTRICTIVE");
@@ -40,6 +52,7 @@ try {
   const functions = {
     waitlist_read: ["p_path"], waitlist_write: ["p_path", "p_value", "p_etag", "p_ttl_days"],
     waitlist_remove: ["p_path"], waitlist_paths: ["p_prefix", "p_after"],
+    waitlist_find_registration: ["p_role", "p_email"],
   };
   let queue = Promise.resolve();
   const client = { rpc(name, args) {
@@ -79,6 +92,22 @@ try {
   await service.limit(`test-limit-${suffix}`, 1);
   await assert.rejects(service.limit(`test-limit-${suffix}`, 1), (e) => e.status === 429);
   console.log("PASS: hosted buyer/seller registration, duplicate prevention, unsubscribe, consent, filters, CSV and rate limiting.");
+  if (process.argv.includes("--rotation")) {
+    const keys = { version: "v2", challenge: randomBytes(32).toString("hex"), unsubscribe: randomBytes(32).toString("hex"), rate: randomBytes(32).toString("hex") };
+    const rotated = new Waitlist(store, "unused", () => now, keys);
+    const snapshot = JSON.stringify(await service.records());
+    let c = rotated.challenge(ip); now += 2100;
+    await assert.rejects(rotated.register({ ...input, challenge: c }, ip), e => e.status === 409);
+    assert.equal(JSON.stringify(await service.records()), snapshot);
+    await assert.rejects(rotated.unsubscribe(result.unsubscribeToken), e => e.status === 400);
+    c = rotated.challenge(ip); now += 2100;
+    const added = await rotated.register({ ...input, email: `rotation-${suffix}@example.com`, challenge: c }, ip);
+    await rotated.unsubscribe(added.unsubscribeToken);
+    const newRows = (await rotated.records()).filter(r => r.email === `rotation-${suffix}@example.com`);
+    assert.equal(newRows.length, 1);
+    assert.ok(newRows[0].unsubscribedAt && newRows[0].consentAt);
+    console.log("PASS: hosted v2 lookup permissions, legacy ID/consent preservation, duplicate prevention, retired-token denial and new-token unsubscribe.");
+  }
   await db.query("rollback");
   const after = await db.query("select count(*)::int as count from public.marketplace_waitlist_registrations");
   assert.equal(after.rows[0].count, before.rows[0].count);
