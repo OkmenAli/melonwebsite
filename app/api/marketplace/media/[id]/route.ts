@@ -19,12 +19,15 @@ import {
 } from "../../../../../lib/waitlist/server";
 import { WaitlistError } from "../../../../../lib/waitlist/core";
 import { renderCatalogImage } from "../../../../../lib/marketplace/catalog/media";
+import { limitPublicCatalog } from "../../../../../lib/marketplace/public-rate";
+import { imageCache } from "../../../../../lib/marketplace/catalog/image-cache";
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     requireSellerEnabled();
+    await limitPublicCatalog(request, "media");
     const { id } = await params;
     const country = new URL(request.url).searchParams.get("country") || "CA";
     if (!/^[a-f0-9-]{36}$/.test(id))
@@ -87,12 +90,14 @@ export async function GET(
       }
     }
     if (!allowed) throw new WaitlistError(404, "Image unavailable.");
-    const file = await db.storage
-      .from("pending-uploads")
-      .download(asset.data.object_path);
-    if (file.error) throw file.error;
     const requested = Number(new URL(request.url).searchParams.get("width") || 1000);
-    const image = await renderCatalogImage(Buffer.from(await file.data.arrayBuffer()), requested, blurPublicImage);
+    const width = [160, 200, 640, 1000, 1400].includes(requested) ? requested : 1000;
+    // Cache only transformed bytes, after current owner/public authorization above.
+    const image = await imageCache.get(`${id}:${width}:${blurPublicImage}`, async () => {
+      const file = await db.storage.from("pending-uploads").download(asset.data.object_path);
+      if (file.error) throw file.error;
+      return renderCatalogImage(Buffer.from(await file.data.arrayBuffer()), width, blurPublicImage);
+    });
     return new Response(new Uint8Array(image), {
       headers: { ...noCache, "Content-Type":"image/webp", "X-Content-Type-Options":"nosniff" },
     });

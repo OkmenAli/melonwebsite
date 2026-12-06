@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { StructuredData } from "../components/StructuredData";
 import Link from "next/link";
 import { Dancing_Script } from "next/font/google";
 import { FAQAccordion } from "../components/FAQAccordion";
@@ -83,10 +84,7 @@ function ProductScreenshotCard({ src, title, body }: { src: string; title: strin
 export default function Home() {
   return (
     <main className="overflow-hidden">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
-      />
+      <StructuredData data={structuredData} />
       <section className="relative bg-white">
         <div className="container-page grid items-center gap-10 py-10 sm:py-14 lg:grid-cols-[1.1fr_1fr] lg:gap-6 lg:py-16">
           <div className="min-w-0">

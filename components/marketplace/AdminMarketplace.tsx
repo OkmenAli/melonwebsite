@@ -201,11 +201,7 @@ export default function AdminMarketplace({ enabled }: { enabled: boolean }) {
                           Number(f.get("commission")) * 100,
                         ),
                         free_months: Number(f.get("months")),
-                        launch_at: f.get("launch")
-                          ? new Date(
-                              `${String(f.get("launch"))}Z`,
-                            ).toISOString()
-                          : null,
+                        launch_at: null,
                       },
                     });
                   }}
@@ -257,15 +253,7 @@ export default function AdminMarketplace({ enabled }: { enabled: boolean }) {
                       />
                     </label>
                   ))}
-                  <label className="block">
-                    Commercial launch date (UTC, optional)
-                    <input
-                      type="datetime-local"
-                      name="launch"
-                      defaultValue={s.launch_at?.slice(0, 16) ?? ""}
-                      className={control}
-                    />
-                  </label>
+                  <p className="text-sm text-zinc-600">The membership countdown is disabled during soft launch.</p>
                   <button disabled={busy} className={primary}>
                     Save {s.currency} settings
                   </button>

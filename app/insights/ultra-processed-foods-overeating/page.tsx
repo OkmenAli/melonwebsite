@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { StructuredData } from "../../../components/StructuredData";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -200,8 +201,8 @@ export default function UltraProcessedFoodsOvereatingPage() {
 
   return (
     <main className="bg-fog text-ink">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
+      <StructuredData data={articleSchema} />
+      <StructuredData data={faqSchema} />
 
       <article>
         <header className="overflow-hidden bg-ink text-white">

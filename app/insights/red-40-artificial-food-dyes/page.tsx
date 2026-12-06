@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { StructuredData } from "../../../components/StructuredData";
 import Link from "next/link";
 
 const title = "Red 40 and Artificial Food Dyes: What Does the Science Actually Say?";
@@ -40,7 +41,7 @@ export default function Red40ArticlePage() {
 
   return (
     <main className="bg-fog text-ink">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
+      <StructuredData data={schema} />
       <article>
         <header className="bg-ink text-white">
           <div className="container-page py-14 sm:py-20">

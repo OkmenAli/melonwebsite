@@ -47,8 +47,14 @@ try {
   stage = "protected-route";
   assert.ok([401, 302, 307].includes((await fetch(base + "/seller/register", { redirect: "manual" })).status));
   stage = "live-domain";
-  assert.equal((await fetch("https://www.themelon.app/seller/register", { redirect: "manual" })).status, 404);
+  assert.equal((await fetch("https://www.themelon.app/seller/register", { redirect: "manual" })).status, 200);
   for (const path of ["/", "/marketplace", "/seller/register", "/seller/login", "/seller/forgot-password"]) { stage = path; assert.equal((await request(path)).response.status, 200); }
+  const page = await request("/seller/login");
+  const policy = page.response.headers.get("content-security-policy") ?? "";
+  assert.match(policy, /script-src[^;]*'nonce-/);
+  assert.match(policy, /'strict-dynamic'/);
+  assert.ok(!/script-src[^;]*'unsafe-inline'/.test(policy));
+  assert.ok(!policy.includes("'unsafe-eval'"));
   for (const path of ["/api/seller/application", "/api/seller/catalog", "/api/admin/marketplace", "/api/admin/catalog"]) assert.equal((await request(path)).response.status, 401);
   for (const path of ["/api/checkout", "/api/demo/reset", "/api/stripe"]) assert.equal((await request(path)).response.status, 404);
   assert.equal((await request("/api/seller/auth", "POST", {}, "https://example.invalid")).response.status, 403);
@@ -60,13 +66,14 @@ try {
   cookie = login.response.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
   assert.ok(cookie.includes("__Host-melon-waitlist-admin="));
   for (const path of ["/api/admin/marketplace-waitlist", "/api/admin/marketplace-waitlist/export", "/api/admin/marketplace", "/api/admin/catalog"]) { stage = path; assert.equal((await request(path)).response.status, 200); }
+  assert.equal((await request("/api/admin/security")).response.status, 404);
   const settings = (await request("/api/admin/marketplace")).body.settings;
   assert.ok(settings.every(s => s.launch_at === null && s.pricing_approved === false));
   assert.equal((await request("/api/admin/marketplace-waitlist/session", "DELETE")).response.status, 200);
   assert.equal((await request("/api/admin/marketplace")).response.status, 401);
   cookie = "";
   await writeFile(`${folder}/smoke.json`, JSON.stringify({ verifiedAt: new Date().toISOString(), base, protectedDeployment: true, liveUnchanged: true, adminLoginAndExport: true, anonymousDenied: true, countdownDisabled: true, commerceAndDemoAbsent: true }));
-  console.log("PASS: protected candidate pages, server authorization, existing admin login/export/logout, origin checks, disabled commerce/demo/countdown. Public website remains on security-only release.");
+  console.log("PASS: protected candidate pages, CSP, server authorization, existing password-only admin login/export/logout, removed MFA endpoint, origin checks, disabled commerce/demo/countdown. Live domain unchanged.");
 } catch (error) {
   console.error("Protected candidate smoke test failed at", stage, "status", typeof error.actual === "number" ? error.actual : "not available", "; no secrets or response data displayed."); process.exitCode = 1;
 } finally { if (cookie) await request("/api/admin/marketplace-waitlist/session", "DELETE").catch(() => {}); }

@@ -136,7 +136,7 @@ export const settingsSchema = z
     annual_minor: z.number().int().min(0).max(10000000).nullable(),
     commission_bps: z.number().int().min(0).max(10000),
     free_months: z.number().int().min(0).max(36),
-    launch_at: z.iso.datetime().nullable(),
+    launch_at: z.null(),
   })
   .strict();
 export function canTransition(from: string, to: string) {

@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 
 // The PostgreSQL driver is installed in an operator-only temporary directory.
 const [envFile, driverPath, mode, approvedRef, requestedScope] = process.argv.slice(2);
-const scope = requestedScope === "phase4-approved" ? "phase3-approved" : requestedScope;
+const scope = ["phase4-approved", "phase4-hardening-approved"].includes(requestedScope) ? "phase3-approved" : requestedScope;
 let client;
 try {
   if (!envFile || !driverPath || !["check", "apply"].includes(mode)) throw new Error("Invalid arguments");
@@ -35,7 +35,8 @@ try {
     if (scope === "phase3-approved") versions.push("202612040005_marketplace_browsing");
     if (["phase3-approved", "waitlist-security-approved"].includes(scope)) versions.push("202612050006_waitlist_rotation");
     if (scope === "phase3-approved") versions.push("202612050007_marketplace_verified_application");
-    if (requestedScope === "phase4-approved") versions.push("202612060008_marketplace_coming_soon");
+    if (["phase4-approved", "phase4-hardening-approved"].includes(requestedScope)) versions.push("202612060008_marketplace_coming_soon");
+    if (requestedScope === "phase4-hardening-approved") versions.push("202612060009_marketplace_hardening");
     for (const version of versions) {
       const sql = await readFile(new URL(`../supabase/migrations/${version}.sql`, import.meta.url), "utf8");
       const checksum = createHash("sha256").update(sql).digest("hex");

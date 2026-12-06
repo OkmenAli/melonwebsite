@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { saveSellerImage } from "../../../../lib/marketplace/uploads";
 import {
   sellerMutation,
   sellerUser,
@@ -98,29 +98,8 @@ export async function POST(request: Request) {
         409,
         "Save or reload your editable draft before uploading.",
       );
-    const path = `seller-logos/${user.id}/${randomUUID()}.png`;
-    const upload = await admin.storage
-      .from("pending-uploads")
-      .upload(path, bytes, { contentType: "image/png", upsert: false });
-    if (upload.error) throw upload.error;
-    const saved = await admin
-      .from("marketplace_applications")
-      .update({
-        logo_path: path,
-        version: version + 1,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", app.id)
-      .eq("version", version)
-      .in("status", ["draft", "additional_information_required"])
-      .select("version")
-      .maybeSingle();
-    if (saved.error || !saved.data)
-      throw new WaitlistError(
-        409,
-        "Application changed while uploading. Reload and try again.",
-      );
-    return Response.json({ version: saved.data.version }, { headers: noCache });
+    const saved = await saveSellerImage(admin, user.id, "logo", bytes, version);
+    return Response.json({ version: saved.version }, { headers: noCache });
   } catch (error) {
     return failure(error);
   }

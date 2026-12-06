@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { StructuredData } from "../../components/StructuredData";
 import Link from "next/link";
 
 const description =
@@ -96,7 +97,7 @@ export default function InsightsPage() {
 
   return (
     <main className="bg-fog text-ink">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionSchema) }} />
+      <StructuredData data={collectionSchema} />
 
       <section className="bg-ink text-white">
         <div className="container-page py-16 sm:py-20 lg:py-24">
