@@ -86,7 +86,7 @@ export default function SellerFrame({
         <div>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
-          <a href="mailto:support@melon.app">Contact us</a>
+          <a href="mailto:support@themelon.app">Contact us</a>
         </div>
       </footer>
     </div>

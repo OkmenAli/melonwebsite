@@ -126,7 +126,7 @@ export default function ApplicationStatus({
             Open seller dashboard
           </Link>
         ) : (
-          <a href="mailto:support@melon.app" className="seller-primary">
+          <a href="mailto:support@themelon.app" className="seller-primary">
             Contact our team
           </a>
         )}

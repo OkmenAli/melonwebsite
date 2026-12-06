@@ -855,7 +855,7 @@ export default function SellerCentral({ demo = false }: { demo?: boolean }) {
             <div className="max-w-2xl space-y-5 leading-7">
               <p>Need help with your application, products or storefront?</p>
               <a
-                href="mailto:support@melon.app"
+                href="mailto:support@themelon.app"
                 className="text-melon-700 underline"
               >
                 Contact Melon support

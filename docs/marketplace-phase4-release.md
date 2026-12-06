@@ -42,4 +42,18 @@ the existing Blob store as rollback evidence. Never commit backup files or keys.
 ## Deployment record
 
 Protected candidate `dpl_FTBKANc5kGD2bEbWuBDEAV2e8MTR` passed final smoke tests.
-Public promotion and live verification must be recorded after successful execution.
+Release commit `ec7e1a5` was pushed to the existing main branch. Vercel production
+deployment `dpl_9N6Tohv1iSaWhGu8TzN9cZK16H6f` reached READY and was assigned
+`www.themelon.app` and `themelon.app`.
+
+Live verification passed for public pages, registration/login/recovery routes,
+administrator login/export/logout, anonymous access denial, CSRF, security headers,
+disabled commerce/demo routes and null membership countdown settings. Both country
+catalogs returned no test products. Waitlist challenge and required-field validation
+passed. Mobile country switching and registration rendering were observed; mobile
+and desktop document widths showed no horizontal overflow. No additional real
+account was created during live smoke checks. Real email and seller workflow tests
+were completed before release on the protected candidate.
+
+The temporary Vercel automation bypass was revoked. Three seller support links were
+corrected to the owner's confirmed support address during final UI inspection.
